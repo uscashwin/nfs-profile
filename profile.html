@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>NFC Networking Profile</title>
+<style>
+  :root{font-family:system-ui,-apple-system,Segoe UI,Roboto,"Helvetica Neue",Arial;}
+  body{margin:0;padding:16px;background:#f7f8fb;color:#111;}
+  .card{max-width:760px;margin:0 auto;background:#fff;border-radius:12px;padding:18px;box-shadow:0 6px 18px rgba(0,0,0,0.06);}
+  header{display:flex;gap:12px;align-items:center;}
+  img#preview{width:88px;height:88px;border-radius:50%;object-fit:cover;border:2px solid #eee;}
+  h1{font-size:1.1rem;margin:0;}
+  form{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px;}
+  label{font-size:0.8rem;color:#444;}
+  input[type="text"], input[type="url"], textarea, select{width:100%;padding:8px;border-radius:8px;border:1px solid #e6e9ef;font-size:0.95rem}
+  textarea{min-height:80px;resize:vertical;}
+  .full{grid-column:1/3}
+  .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;}
+  button{padding:10px 12px;border-radius:8px;border:0;background:#2563eb;color:#fff;font-weight:600;cursor:pointer}
+  button.ghost{background:#eef2ff;color:#111}
+  .urlbox{background:#f3f4f6;padding:8px;border-radius:8px;border:1px dashed #e5e7eb;word-break:break-all}
+  a.linkbtn{display:inline-block;padding:8px 12px;border-radius:8px;text-decoration:none;background:#0ea5a4;color:#fff}
+  @media (max-width:640px){form{grid-template-columns:1fr} .full{grid-column:auto}}
+</style>
+</head>
+<body>
+  <div class="card" role="main">
+    <header>
+      <img id="preview" alt="Profile picture preview" src="" />
+      <div>
+        <h1>NFC Networking Profile — Editor</h1>
+        <div style="font-size:0.85rem;color:#555">Fill details, generate a tag URL, then write that URL to your NFC tag.</div>
+      </div>
+    </header>
+
+    <form id="profileForm" onsubmit="return false;">
+      <div>
+        <label>Profile Picture (will be embedded in tag URL)<br/>
+          <input id="picInput" type="file" accept="image/*" />
+        </label>
+      </div>
+
+      <div>
+        <label>Full Name
+          <input id="fullName" type="text" placeholder="Jane Doe" />
+        </label>
+      </div>
+
+      <div>
+        <label>University
+          <input id="university" type="text" placeholder="University of Somewhere" />
+        </label>
+      </div>
+
+      <div>
+        <label>Major
+          <input id="major" type="text" placeholder="Aerospace Engineering" />
+        </label>
+      </div>
+
+      <div>
+        <label>Grade Level
+          <select id="grade">
+            <option value="">Select...</option>
+            <option>Freshman</option>
+            <option>Sophomore</option>
+            <option>Junior</option>
+            <option>Senior</option>
+            <option>Graduate</option>
+            <option>Other</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="full">
+        <label>Interests (comma separated)
+          <input id="interests" type="text" placeholder="Spacecraft design, Propulsion, Robotics" />
+        </label>
+      </div>
+
+      <div class="full">
+        <label>LinkedIn Profile URL
+          <input id="linkedin" type="url" placeholder="https://www.linkedin.com/in/your-profile" />
+        </label>
+      </div>
+
+      <div class="full actions">
+        <button id="generateBtn" type="button">Generate Tag URL</button>
+        <button id="copyBtn" type="button" class="ghost">Copy URL</button>
+        <button id="downloadVcf" type="button" class="ghost">Download vCard (.vcf)</button>
+        <button id="resetBtn" type="button" class="ghost">Reset</button>
+      </div>
+
+      <div class="full" style="margin-top:8px;">
+        <label>Tag URL (write this full URL as a URL/URI record to your NFC tag):</label>
+        <div id="tagUrl" class="urlbox">No URL generated yet.</div>
+      </div>
+    </form>
+
+    <hr style="margin:14px 0;border:none;border-top:1px solid #f1f5f9"/>
+
+    <section id="profileView" aria-live="polite">
+      <div style="display:flex;gap:14px;align-items:center;">
+        <img id="viewPic" src="" alt="profile picture" style="width:88px;height:88px;border-radius:50%;object-fit:cover;border:1px solid #eee" />
+        <div>
+          <div id="viewName" style="font-weight:700;font-size:1.1rem">—</div>
+          <div id="viewSub" style="color:#555;font-size:0.95rem">—</div>
+          <div style="margin-top:6px"><a id="linkedinBtn" class="linkbtn" target="_blank" rel="noopener">Open LinkedIn</a></div>
+        </div>
+      </div>
+
+      <div style="margin-top:12px;color:#333">
+        <strong>Interests:</strong> <span id="viewInterests">—</span><br/>
+        <strong>University / Major / Grade:</strong> <span id="viewUni">—</span>
+      </div>
+    </section>
+  </div>
+
+<script>
+(function(){
+  const preview = document.getElementById('preview');
+  const viewPic = document.getElementById('viewPic');
+  const picInput = document.getElementById('picInput');
+  const fullName = document.getElementById('fullName');
+  const university = document.getElementById('university');
+  const major = document.getElementById('major');
+  const grade = document.getElementById('grade');
+  const interests = document.getElementById('interests');
+  const linkedin = document.getElementById('linkedin');
+
+  const tagUrlBox = document.getElementById('tagUrl');
+  const generateBtn = document.getElementById('generateBtn');
+  const copyBtn = document.getElementById('copyBtn');
+  const downloadVcf = document.getElementById('downloadVcf');
+  const resetBtn = document.getElementById('resetBtn');
+
+  const viewName = document.getElementById('viewName');
+  const viewSub = document.getElementById('viewSub');
+  const viewInterests = document.getElementById('viewInterests');
+  const viewUni = document.getElementById('viewUni');
+  const linkedinBtn = document.getElementById('linkedinBtn');
+
+  let imageDataUrl = ''; // base64 data URL for embedding into profile
+
+  // load from fragment if present
+  function loadFromFragment() {
+    try {
+      if(location.hash && location.hash.length > 1) {
+        const b64 = decodeURIComponent(location.hash.slice(1));
+        const j = JSON.parse(atob(b64));
+        fullName.value = j.fullName || '';
+        university.value = j.university || '';
+        major.value = j.major || '';
+        grade.value = j.grade || '';
+        interests.value = j.interests || '';
+        linkedin.value = j.linkedin || '';
+        imageDataUrl = j.photo || '';
+        refreshPreview();
+        updateView();
+      }
+    } catch (e) {
+      console.warn('Failed to load profile from URL fragment', e);
+    }
+  }
+
+  // File -> dataURL
+  picInput.addEventListener('change', e=>{
+    const f = e.target.files && e.target.files[0];
+    if(!f) return;
+    const r = new FileReader();
+    r.onload = function(ev) {
+      imageDataUrl = ev.target.result;
+      refreshPreview();
+    }
+    r.readAsDataURL(f);
+  });
+
+  function refreshPreview(){
+    const empty = 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240"><rect fill="#E6EEF8" width="100%" height="100%"/><text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" fill="#9fb3d9" font-family="system-ui, sans-serif" font-size="20">No Image</text></svg>');
+    preview.src = imageDataUrl || empty;
+    viewPic.src = imageDataUrl || empty;
+  }
+
+  function collectProfile() {
+    return {
+      fullName: fullName.value.trim(),
+      university: university.value.trim(),
+      major: major.value.trim(),
+      grade: grade.value.trim(),
+      interests: interests.value.trim(),
+      linkedin: linkedin.value.trim(),
+      photo: imageDataUrl || ''
+    };
+  }
+
+  function updateView(){
+    const p = collectProfile();
+    viewName.textContent = p.fullName || '—';
+    viewSub.textContent = [p.university || '', p.major || ''].filter(Boolean).join(' • ');
+    viewInterests.textContent = p.interests || '—';
+    viewUni.textContent = [p.university || '—', p.major || '—', p.grade || '—'].join(' / ');
+    linkedinBtn.href = p.linkedin || '#';
+    linkedinBtn.style.display = p.linkedin ? 'inline-block' : 'none';
+  }
+
+  // Generate tag URL: host + '#' + base64(JSON)
+  generateBtn.addEventListener('click', ()=>{
+    const profile = collectProfile();
+    const json = JSON.stringify(profile);
+    const b64 = btoa(json);
+    // build absolute URL base
+    const base = location.origin + location.pathname;
+    const url = base + '#' + encodeURIComponent(b64);
+    tagUrlBox.textContent = url;
+    // We update the browser location so that if you visit the tag URL it loads right away
+    // (but note: writing this exact URL to a tag is what you want)
+    // Do not auto-navigate — just show the URL
+    updateView();
+    alert('URL generated. Copy it and write it to your NFC tag as a URL record.');
+  });
+
+  copyBtn.addEventListener('click', async ()=>{
+    const txt = tagUrlBox.textContent;
+    if(!txt || txt === 'No URL generated yet.') { alert('Generate a URL first'); return; }
+    try {
+      await navigator.clipboard.writeText(txt);
+      alert('Copied URL to clipboard.');
+    } catch(e){ prompt('Copy the URL below:', txt); }
+  });
+
+  downloadVcf.addEventListener('click', ()=>{
+    const p = collectProfile();
+    // Basic vCard 3.0 (no photo embedding to keep size reasonable; we add PHOTO URL if imageDataUrl is a data: URL)
+    let v = 'BEGIN:VCARD\nVERSION:3.0\n';
+    if(p.fullName) v += `FN:${p.fullName}\n`;
+    // split name into components roughly
+    if(p.fullName) {
+      const parts = p.fullName.split(' ');
+      const last = parts.pop();
+      const first = parts.join(' ');
+      v += `N:${last};${first};;;\n`;
+    }
+    if(p.university || p.major) v += `ORG:${escapeV(p.university || '')};${escapeV(p.major || '')}\n`;
+    if(p.linkedin) v += `URL:${p.linkedin}\n`;
+    if(p.interests) v += `NOTE:Interests: ${escapeV(p.interests)}\n`;
+    if(p.photo && p.photo.startsWith('data:')) {
+      // vCard PHOTO with base64 (can be large) - include if user uploaded small images.
+      // We'll include it inline (this may produce a big .vcf). Some address books support it.
+      const matches = p.photo.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.*)$/);
+      if(matches){
+        const mime = matches[1];
+        const b64 = matches[2];
+        v += `PHOTO;ENCODING=b;TYPE=${mime.split('/')[1]}:${b64}\n`;
+      }
+    }
+    v += 'END:VCARD\n';
+    const blob = new Blob([v], {type:'text/vcard'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = (p.fullName || 'contact') + '.vcf';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  });
+
+  function escapeV(s){ return (s||'').replace(/\n/g,' ').replace(/,/g,'\\,'); }
+
+  resetBtn.addEventListener('click', ()=>{
+    if(!confirm('Reset form?')) return;
+    fullName.value = university.value = major.value = interests.value = linkedin.value = '';
+    grade.value = '';
+    imageDataUrl = '';
+    refreshPreview();
+    updateView();
+    tagUrlBox.textContent = 'No URL generated yet.';
+  });
+
+  // Also update preview on input
+  [fullName, university, major, grade, interests, linkedin].forEach(el=>{
+    el.addEventListener('input', ()=> { updateView(); });
+  });
+
+  // initialize
+  refreshPreview();
+  loadFromFragment();
+  updateView();
+
+  // If page has fragment but user edits, they likely want to re-generate; we don't auto-rewrite location.hash until user generates.
+})();
+</script>
+</body>
+</html>
